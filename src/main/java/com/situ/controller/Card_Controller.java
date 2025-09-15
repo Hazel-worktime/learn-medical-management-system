@@ -8,6 +8,4 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/Card")
 public class Card_Controller extends BaseController<Card> {
 
-
-
 }
