@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>用户管理</title>
+    <link href="/layui/css/layui.css" rel="stylesheet">
+    <script src="/layui/layui.js"></script>
+    <script src="/js/funs.js"></script>
+<!--    <link href="/layui/ext/xm-select.css" rel="stylesheet">-->
+    <script src="/layui/ext/xm-select.js"></script>
+    <style>
+        .layui-btn-container {
+            font-size: 14px;
+        }
+        .layui-input-inline{
+            width: 200px;
+            height: 30px;
+        }
+        .layui-form{
+            display: inline-block;
+        }
+        .xm-select {
+            height: 30px;
+            line-height: 30px;
+        }
+    </style>
+</head>
+<body>
+<script id="toptoolbar" type="text/html">
+    <div class="layui-btn-container">
+        <div class="layui-form">
+            <div class="layui-inline">
+                <input name="sea_col" type="hidden" value="name">
+                <input name="sea_relation" type="hidden" value="like">
+                <input class="layui-input-inline" name="sea_val" placeholder="请输入用户名">
+            </div>
+            <div class="layui-inline">
+                <div id="departmentSelect"></div>
+            </div>
+            <div class="layui-inline">
+                <select id="statusSelect" name="status">
+                    <option value="">请选择状态</option>
+                    <option value="0">在职</option>
+                    <option value="1">离职</option>
+                </select>
+            </div>
+            <div class="layui-inline">
+                <button class="layui-btn layui-btn-sm" lay-event="search">查询</button>
+                <button class="layui-btn layui-btn-sm layui-btn-primary" lay-event="reset">重置</button>
+            </div>
+        </div>
+        <button class="layui-btn layui-btn-sm" lay-event="add">添加</button>
+    </div>
+</script>
+<script id="rowbarDemo" type="text/html">
+    <a class="layui-btn layui-btn-xs" lay-event="edit">编辑</a>
+    <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="del">删除</a>
+</script>
+<table id="mytab" lay-filter="mytab"></table>
+<script>
+layui.use(['table', 'form', 'jquery'], function() {
+    var table = layui.table;
+    var form = layui.form;
+    var $ = layui.jquery;
+
+    // 初始化部门多选下拉框
+    var departmentSelect;
+    var departmentData = []; // 存储部门数据
+
+    // 加载部门数据
+    $.get("/Department/getAll", function(res) {
+        if(res && Array.isArray(res)) {
+            departmentData = res.map(function(item) {
+                return {
+                    name: item.name,
+                    value: item.id
+                };
+            });
+            initDepartmentSelect();
+        }
+    });
+
+    // 初始化部门选择器函数
+    function initDepartmentSelect() {
+        if(departmentData.length > 0) {
+            departmentSelect = xmSelect.render({
+                el: '#departmentSelect',
+                name: 'department_ids',
+                data: departmentData,
+                toolbar: {
+                    show: true
+                },
+                filterable: true,
+                placeholder: '请选择部门（可多选）',
+                empty: '暂无数据',
+                height: '200px',
+                style: {
+                    width: '200px',
+                    height: '30px'
+                }
+            });
+        }
+    }
+
+    var tab = new LayTable('/User/select', {});
+    var cols = [
+        {field: 'id', width:80, sort: true, hide:true, fixed: 'left'},
+        {field: 'name', title: '名称', width:280},
+        {field: 'department_name', title: '部门', width:280},
+        {field: 'statusname', title: '状态', width:180},
+        {field: 'powername', title: '权限', width:180},
+        {field: 'createdate', title: '创建日期', width:180},
+        {fixed: 'right', width:150, align:'center', toolbar: '#rowbarDemo'}
+    ];
+
+    // 监听表格渲染完成事件
+    table.on('renderComplete', function() {
+        // 表格渲染完成后重新初始化部门选择器
+        initDepartmentSelect();
+    });
+
+
+    tab.ToolClick = function(event) {
+    if (event == 'add') {
+        openLayer("edit.html", "用户管理");
+    } else if (event == 'search') {
+        // 构建查询条件
+        var searchParams = {};
+        var whereConditions = [];
+
+        // 检查用户名搜索条件
+        var searchValue = $('input[name="sea_val"]').val();
+        if (searchValue && searchValue.trim() !== '') {
+            searchParams.sea_val = searchValue.trim();
+            searchParams.sea_col = 'name';
+            searchParams.sea_relation = 'like';
+        }
+
+        // 获取选中的部门
+        try {
+            if (departmentSelect) {
+                var selectedDepartments = departmentSelect.getValue();
+                if (selectedDepartments.length > 0) {
+                    var departmentIds = selectedDepartments.map(function (item) {
+                        return item.value;
+                    });
+                    whereConditions.push("department_id in (" + departmentIds.join(",") + ")");
+                }
+            }
+        } catch (e) {
+            console.log("部门选择器异常:", e);
+        }
+
+        // 获取选中的状态
+        var selectedStatus = $('#statusSelect').val();
+        if (selectedStatus !== '' && selectedStatus !== null && selectedStatus !== undefined) {
+            whereConditions.push("status = " + selectedStatus);
+        }
+
+        // 设置查询条件 - 关键：只有在有查询条件时才设置where
+        if (whereConditions.length > 0) {
+            tab.where = {
+                where: whereConditions.join(" and ")
+            };
+        } else {
+            // 没有查询条件时，清除where参数
+            delete tab.where.where;
+        }
+
+        // 总是调用selectAll，但根据是否有搜索条件决定参数
+        tab.selectAll(searchParams);
+
+        // 重新初始化部门选择器
+        setTimeout(initDepartmentSelect, 100);
+    } else if (event == 'reset') {
+        // 重置所有表单元素
+        $('input[name="sea_val"]').val('');
+        $('#statusSelect').val('');
+
+        if (departmentSelect) {
+            departmentSelect.setValue([]);
+        }
+
+        // 直接重新加载页面，回到初始状态
+        location.reload();
+    }
+
+}
+
+
+    tab.RowClick = function(event, data) {
+        if(event=="edit")
+            openLayer("edit.html?id="+data.id,"用户管理");
+        else if(event=="del"){
+            openConfirm("是否删除？",function(){
+                ajax_get("delete?id="+data.id,function(json){
+                    if(json.status<0)openAlert(json.msg);
+                    else tab.fresh();
+                });
+            })
+        }
+    };
+
+    tab.init(cols,true);
+
+    function fresh(){
+        tab.fresh();
+    }
+})
+</script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>套餐卡管理</title>
+    <link href="/layui/css/layui.css" rel="stylesheet">
+    <script src="/layui/layui.js"></script>
+    <script src="/js/funs.js"></script>
+    <style>
+        .layui-btn-container {
+            font-size: 14px;
+        }
+        .layui-input-inline{
+            width: 200px;
+            height: 30px;
+        }
+        .layui-form{
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+<script id="toptoolbar" type="text/html">
+    <div class="layui-btn-container">
+        <div class="layui-form">
+            <div class="layui-inline">
+                <input name="sea_col" type="hidden" value="code">
+                <input name="sea_relation" type="hidden" value="like">
+                <input class="layui-input-inline" name="sea_val" placeholder="请输入套餐卡编号">
+            </div>
+            <div class="layui-inline">
+                <button class="layui-btn layui-btn-sm" lay-event="search">查询</button>
+                <button class="layui-btn layui-btn-sm layui-btn-primary" lay-event="reset">重置</button>
+            </div>
+        </div>
+        <button class="layui-btn layui-btn-sm" lay-event="add">添加</button>
+    </div>
+</script>
+<script id="rowbarDemo" type="text/html">
+    <a class="layui-btn layui-btn-xs" lay-event="edit">编辑</a>
+    <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="del">删除</a>
+</script>
+<table id="mytab" lay-filter="mytab"></table>
+<script>
+layui.use(['table', 'form', 'jquery'], function() {
+    var table = layui.table;
+    var form = layui.form;
+    var $ = layui.jquery;
+
+    window.tab = new LayTable('/Card/select', {});
+    console.log("Tab对象已创建:", window.tab);
+
+    var cols = [
+        {field: 'id', width:80, sort: true, hide:true, fixed: 'left'},
+        {field: 'code', title: '卡号', width:200},
+        {field: 'client_name', title: '客户名称', width:150},
+        {field: 'project_name', title: '套餐名称', width:150},
+        {field: 'count', title: '剩余次数', width:100},
+        {field: 'tocount', title: '总次数', width:100},
+        {field: 'price', title: '价格', width:100},
+        {field: 'statusName', title: '状态', width:120},
+        {field: 'createdate', title: '创建日期', width:150},
+        {fixed: 'right', width:150, align:'center', toolbar: '#rowbarDemo'}
+    ];
+
+    window.tab.ToolClick = function(event) {
+        if(event == 'add') {
+            openLayer("edit.html","套餐卡管理");
+        } else if(event == 'search') {
+            var searchParams = {
+                sea_val: $('input[name="sea_val"]').val(),
+                sea_col: 'code',
+                sea_relation: 'like'
+            };
+            window.tab.selectAll(searchParams);
+        } else if(event == 'reset') {
+            $('input[name="sea_val"]').val('');
+            window.tab.selectAll();
+        }
+    };
+
+    window.tab.RowClick = function(event, data) {
+        console.log("行点击事件:", event, "数据:", data);
+        if(event=="edit") {
+            if(data && data.id) {
+                console.log("打开编辑页面，ID:", data.id);
+                openLayer("edit.html?id="+data.id,"套餐卡编辑");
+            } else {
+                console.error("编辑数据缺少ID:", data);
+                layer.msg("无法编辑：缺少ID参数", { icon: 2, time: 1000 });
+            }
+        }
+        else if(event=="del"){
+            layer.confirm("是否删除该套餐卡？",function(){
+                $.get("/Card/delete?id="+data.id,function(json){
+                    if(json.status<0) layer.msg(json.msg, { icon: 2, time: 1000 });
+                    else {
+                        layer.msg("删除成功", { icon: 1, time: 1000 });
+                        window.tab.fresh();
+                    }
+                });
+            })
+        }
+    };
+
+    window.tab.init(cols,true);
+
+    window.fresh = function(){
+        console.log("调用了 window.fresh() 函数");
+        if (window.tab && typeof window.tab.fresh === 'function') {
+            window.tab.fresh();
+            console.log("已调用 tab.fresh()");
+        } else {
+            console.log("tab.fresh() 方法不存在");
+        }
+    };
+});
+</script>
+
+
+</body>
+</html>

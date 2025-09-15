@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>用户编辑</title>
+    <link href="/layui/css/layui.css" rel="stylesheet">
+    <script src="/layui/layui.js"></script>
+    <script src="/js/funs.js"></script>
+    <script src="/js/pics.js"></script>
+    <script src="/layui/ext/xm-select.js"></script>
+    <style>
+        .layui-form{
+            padding-right: 10px;
+        }
+        .avatar-container {
+            display: flex;
+            align-items: center;
+        }
+        .avatar-preview {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            margin-right: 20px;
+        }
+        .avatar-upload .layui-btn {
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+<div class="layui-form" lay-filter="myform">
+    <form >
+        <input name="id" type="hidden" value="0">
+        <div class="layui-form-item">
+            <label class="layui-form-label">名称</label>
+            <div class="layui-input-block">
+                <input autocomplete="off" class="layui-input" lay-verify="required" name="name" placeholder="请输入名称" type="text">
+            </div>
+        </div>
+
+        <div class="layui-form-item">
+            <label class="layui-form-label">头像</label>
+            <div class="layui-input-block">
+                <div class="avatar-container">
+                    <img class="avatar-preview" id="avatar-preview" src="/images/face.jpg">
+                    <div class="avatar-upload">
+                        <button class="layui-btn layui-btn-primary" id="upload-avatar" type="button">
+                            <i class="layui-icon">&#xe67c;</i>上传头像
+                        </button>
+                        <input id="avatar-input" name="pic" type="hidden">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="layui-form-item">
+            <label class="layui-form-label">部门</label>
+            <div class="layui-input-block">
+                <div id="departmentSelect"></div>
+                <input id="department_ids" name="department_ids" type="hidden">
+            </div>
+        </div>
+
+
+<!--        <div class="layui-form-item">-->
+<!--            <label class="layui-form-label">部门</label>-->
+<!--            <div class="layui-input-block">-->
+<!--                <select name="department_id"></select>-->
+<!--            </div>-->
+<!--        </div>-->
+        <div class="layui-form-item">
+            <label class="layui-form-label">状态</label>
+            <div class="layui-input-block">
+                <select name="status"></select>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">权限</label>
+            <div class="layui-input-block">
+                <select name="power"></select>
+            </div>
+        </div>
+
+        <dic class="layui-form-item">
+            <div class="pics"></div>
+        </dic>
+
+
+        <div class="layui-form-item">
+            <div class="layui-input-block">
+                <button class="layui-btn" lay-filter="save" lay-submit="" type="submit">保存</button>
+
+            </div>
+        </div>
+    </form>
+</div>
+<script>
+    var id = getParam("id");
+    var departmentSelect;
+
+    var fm = new LayForm();
+    fm.loaded = function() {
+        ajax_array(form, $("[name=status]"), "getArray?name=STATUSS");
+        ajax_array(form, $("[name=power]"), "getArray?name=POWERS");
+
+        // 初始化多选部门选择器
+        layui.use(['form'], function() {
+            // 获取部门列表
+            ajax_get("/Department/getAll", function(json) {
+                if(json.status === 1) {
+                    var departments = json.data.map(function(item) {
+                        return {
+                            name: item.name,
+                            value: item.id
+                        };
+                    });
+
+                    // 渲染多选下拉框
+                    departmentSelect = xmSelect.render({
+                        el: '#departmentSelect',
+                        name: 'department_ids',
+                        data: departments,
+                        toolbar: {
+                            show: true
+                        },
+                        filterable: true,
+                        placeholder: '请选择部门（可多选）',
+                        empty: '暂无数据'
+                    });
+
+                    // 如果是编辑模式，设置已选中的部门
+                    if(id) {
+                        ajax_get("get?id=" + id, function(res) {
+                            if(res.status === 1 && res.data.department_ids) {
+                                // 假设 department_ids 是逗号分隔的字符串
+                                var selectedIds = res.data.department_ids.split(',').map(function(id) {
+                                    return parseInt(id);
+                                });
+                                departmentSelect.setValue(selectedIds);
+                            }
+                        });
+                    }
+                }
+            });
+        });
+
+        initAvatarUpload();
+
+        if(id) {
+            ajax_get("get?id=" + id, function(json) {
+                fm.setval(json);
+                if(json.pic) {
+                    $('#avatar-preview').attr('src', json.pic);
+                }
+            })
+        }
+    }
+
+    fm.onSubmit = function(field){
+        // 处理多选部门的值
+        if(departmentSelect) {
+            var selectedDepartments = departmentSelect.getValue('val');
+            if(selectedDepartments && selectedDepartments.length > 0) {
+                field.department_ids = selectedDepartments.join(',');
+            }
+        }
+
+        var url = "insert";
+        if(id) url = "update";
+        ajax_post(url, field, function(json){
+            if(json.status < 0) openAlert(json.msg);
+            else{
+                if(field.pic) {
+                    sessionStorage.setItem('userPic', field.pic);
+                    if (window.parent && window.parent.updateUserAvatar) {
+                        window.parent.updateUserAvatar(field.pic);
+                    }
+                    window.parent.postMessage({
+                        type: 'avatarUpdated',
+                        pic: field.pic,
+                        userId: field.id
+                    }, '*');
+                }
+                closeLayer();
+                parent.fresh();
+            }
+        })
+    }
+
+    fm.init();
+
+    function initAvatarUpload() {
+        layui.use(['upload'], function(){
+            var upload = layui.upload;
+            var $ = layui.$;
+
+            var uploadInst = upload.render({
+                elem: '#upload-avatar',
+                url: '/file_upload',
+                accept: 'images',
+                acceptMime: 'image/*',
+                before: function(obj){
+                    obj.preview(function(index, file, result){
+                        $('#avatar-preview').attr('src', result);
+                    });
+                },
+                done: function(res){
+                    if(res.status === 1){
+                        $('#avatar-input').val(res.msg);
+                        layui.layer.msg('头像上传成功');
+                    } else {
+                        layui.layer.msg(res.msg || '上传失败');
+                    }
+                },
+                error: function(){
+                    layui.layer.msg('上传接口异常');
+                }
+            });
+        });
+    }
+</script>
+</body>
+</html>

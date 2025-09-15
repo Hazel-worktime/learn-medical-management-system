@@ -1,0 +1,21 @@
+.main_body {
+    min-height: 100vh;
+}
+
+.logo {
+    color: #fff;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.user-photo {
+    text-align: center;
+    padding: 20px 0;
+}
+
+.user-photo .userAvatar {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+}

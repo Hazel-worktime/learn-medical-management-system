@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>会员等级管理</title>
+    <link href="./layui/css/layui.css" media="all" rel="stylesheet">
+</head>
+<body>
+<div class="layui-container">
+    <blockquote class="layui-elem-quote quoteBox">
+        <form class="layui-form">
+            <div class="layui-inline">
+                <div class="layui-input-inline">
+                    <input class="layui-input searchVal" placeholder="请输入等级名称" type="text" />
+                </div>
+                <a class="layui-btn search_btn" data-type="reload">搜索</a>
+            </div>
+            <div class="layui-inline">
+                <a class="layui-btn layui-btn-normal addClientLevel_btn">添加等级</a>
+            </div>
+        </form>
+    </blockquote>
+
+    <table id="clientLevelList" lay-filter="clientLevelList"></table>
+
+    <!-- 操作列 -->
+    <script id="clientLevelListBar" type="text/html">
+        <a class="layui-btn layui-btn-xs" lay-event="edit">编辑</a>
+        <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>
+    </script>
+</div>
+
+<script src="./layui/layui.js"></script>
+<script>
+layui.use(['form', 'layer', 'laydate', 'table', 'laytpl'], function(){
+    var form = layui.form,
+        layer = parent.layer === undefined ? layui.layer : top.layer,
+        $ = layui.jquery,
+        laydate = layui.laydate,
+        laytpl = layui.laytpl,
+        table = layui.table;
+
+    //会员等级列表
+    var tableIns = table.render({
+        elem: '#clientLevelList',
+        url : '/Client_level/select',
+        cellMinWidth : 95,
+        page : true,
+        height : "full-125",
+        limits : [10,15,20,25],
+        limit : 20,
+        id : "clientLevelListTable",
+        cols : [[
+            {type: "checkbox", fixed:"left", width:50},
+            {field: 'id', title: 'ID', width:60, align:"center"},
+            {field: 'name', title: '等级名称', minWidth:100, align:"center"},
+            {field: 'dest', title: '目标值', minWidth:100, align:"center"},
+            {field: 'info', title: '等级描述', minWidth:200, align:"center"},
+            {title: '操作', width:170, templet:'#clientLevelListBar',fixed:"right",align:"center"}
+        ]]
+    });
+
+    //搜索
+    $(".search_btn").on("click",function(){
+        if($(".searchVal").val() != ''){
+            table.reload("clientLevelListTable",{
+                page: {
+                    curr: 1
+                },
+                where: {
+                    sea_val: $(".searchVal").val(),
+                    sea_col: "name",
+                    sea_relation: "like"
+                }
+            })
+        }else{
+            layer.msg("请输入搜索的内容");
+        }
+    });
+
+    //添加会员等级
+    function addClientLevel(edit){
+        var index = layui.layer.open({
+            title : "添加会员等级",
+            type : 2,
+            content : "clientLevelAdd.html",
+            success : function(layero, index){
+                var body = layui.layer.getChildFrame('body', index);
+                if(edit){
+                    body.find(".id").val(edit.id);
+                    body.find(".name").val(edit.name);
+                    body.find(".dest").val(edit.dest);
+                    body.find(".info").val(edit.info);
+                    body.find(".pic").val(edit.pic);
+                    form.render();
+                }
+                setTimeout(function(){
+                    layui.layer.tips('点击此处返回等级列表', '.layui-layer-setwin .layui-layer-close', {
+                        tips: 3
+                    });
+                },500)
+            }
+        })
+        layui.layer.full(index);
+        window.sessionStorage.setItem("index",index);
+        $(window).on("resize",function(){
+            layui.layer.full(window.sessionStorage.getItem("index"));
+        })
+    }
+
+    $(".addClientLevel_btn").click(function(){
+        addClientLevel();
+    })
+
+    //列表操作
+    table.on('tool(clientLevelList)', function(obj){
+        var layEvent = obj.event,
+            data = obj.data;
+
+        if(layEvent === 'edit'){
+            addClientLevel(data);
+        } else if(layEvent === 'del'){
+            layer.confirm('确定删除此会员等级？',{icon:3, title:'提示信息'},function(index){
+                $.get("/Client_level/delete",{
+                    id : data.id
+                },function(data){
+                    tableIns.reload();
+                    layer.close(index);
+                })
+            });
+        }
+    });
+})
+</script>
+</body>
+</html>
+
